@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Move Countdown</title>
+<style>
+:root{--bg:#e9eef5;--card:#fff;--ink:#14213d;--muted:#5a6578;--lamp:#f2a900;--ok:#2e7d5b;--line:#d3dbe8}
+@media (prefers-color-scheme:dark){:root{--bg:#10162b;--card:#1a2240;--ink:#f1f3fa;--muted:#a3adc4;--line:#2d3860}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Avenir Next","Segoe UI",system-ui,sans-serif;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.5rem;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px}
+.clock{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:var(--ink);color:#fff;border-radius:14px;padding:18px 8px;text-align:center}
+.clock b{display:block;font-size:2.2rem;line-height:1.1;color:var(--lamp);font-variant-numeric:tabular-nums}
+.clock span{font-size:.85rem;opacity:.8}
+.done-msg{grid-column:1/-1;font-size:1.2rem}
+h2{font-size:1.1rem;margin:28px 0 8px}
+.bar{height:14px;background:var(--line);border-radius:7px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .3s}
+#pct{margin:6px 0 0;color:var(--muted)}
+form{display:flex;gap:8px;margin:16px 0}
+input[type=text]{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--card);color:var(--ink)}
+button{font:inherit;padding:10px 14px;border:0;border-radius:8px;background:var(--lamp);color:#14213d;font-weight:600;cursor:pointer}
+button.del{background:transparent;color:var(--muted);border:1px solid var(--line);padding:6px 10px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px}
+li label{flex:1;min-width:0;overflow-wrap:anywhere;cursor:pointer}
+li.done label{text-decoration:line-through;color:var(--muted)}
+li input{width:20px;height:20px;accent-color:var(--ok)}
+.empty{color:var(--muted)}
+@media (max-width:480px){.clock b{font-size:1.6rem}.clock span{font-size:.75rem}}
+</style>
+</head>
+<body>
+<main>
+<h1>Move to Magrathea</h1>
+<p class="sub">Moving day: Tuesday 19 January 2027, 8:00 am</p>
+
+<div class="clock" id="clock" role="timer" aria-live="off">
+<div><b id="d">0</b><span>days</span></div>
+<div><b id="h">0</b><span>hours</span></div>
+<div><b id="m">0</b><span>minutes</span></div>
+<div><b id="s">0</b><span>seconds</span></div>
+</div>
+
+<h2>Progress</h2>
+<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar"><i id="fill"></i></div>
+<p id="pct">No tasks yet</p>
+
+<h2>Tasks</h2>
+<form id="form">
+<input type="text" id="task" placeholder="New task, e.g. pack the kitchen" aria-label="New task" maxlength="120" autocomplete="off">
+<button type="submit">Add</button>
+</form>
+<ul id="list"></ul>
+</main>
+
+<script>
+// Moving day: 5 weeks after 15 December 2026 = 19 January 2027, 08:00 (local time)
+var TARGET = new Date(2027, 0, 19, 8, 0, 0).getTime();
+var KEY = "moveTasks";
+var tasks = [];
+
+try { tasks = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { tasks = []; }
+if (!Array.isArray(tasks)) tasks = [];
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(tasks)); } catch (e) {} }
+
+function tick() {
+  var diff = TARGET - Date.now();
+  var clock = document.getElementById("clock");
+  if (diff <= 0) { clock.innerHTML = '<div class="done-msg">It’s moving day!</div>'; return; }
+  var s = Math.floor(diff / 1000);
+  document.getElementById("d").textContent = Math.floor(s / 86400);
+  document.getElementById("h").textContent = Math.floor(s % 86400 / 3600);
+  document.getElementById("m").textContent = Math.floor(s % 3600 / 60);
+  document.getElementById("s").textContent = s % 60;
+}
+
+function render() {
+  var list = document.getElementById("list");
+  list.innerHTML = "";
+  if (!tasks.length) {
+    var p = document.createElement("li");
+    p.className = "empty";
+    p.textContent = "Nothing to do yet. Add your first task above.";
+    list.appendChild(p);
+  }
+  tasks.forEach(function (t) {
+    var li = document.createElement("li");
+    if (t.done) li.className = "done";
+    var cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = t.done; cb.id = "t" + t.id;
+    cb.onchange = function () { t.done = cb.checked; save(); render(); };
+    var lb = document.createElement("label");
+    lb.htmlFor = cb.id; lb.textContent = t.text;
+    var del = document.createElement("button");
+    del.className = "del"; del.type = "button"; del.textContent = "Delete";
+    del.setAttribute("aria-label", "Delete " + t.text);
+    del.onclick = function () { tasks = tasks.filter(function (x) { return x !== t; }); save(); render(); };
+    li.appendChild(cb); li.appendChild(lb); li.appendChild(del);
+    list.appendChild(li);
+  });
+  var done = tasks.filter(function (t) { return t.done; }).length;
+  var pct = tasks.length ? Math.round(done / tasks.length * 100) : 0;
+  document.getElementById("fill").style.width = pct + "%";
+  document.getElementById("bar").setAttribute("aria-valuenow", pct);
+  document.getElementById("pct").textContent = tasks.length
+    ? pct + "% done (" + done + " of " + tasks.length + " tasks)"
+    : "No tasks yet";
+}
+
+document.getElementById("form").onsubmit = function (e) {
+  e.preventDefault();
+  var input = document.getElementById("task");
+  var text = input.value.trim();
+  if (!text) return;
+  tasks.push({ id: Date.now() + Math.random().toString(36).slice(2, 6), text: text, done: false });
+  input.value = "";
+  save(); render(); input.focus();
+};
+
+tick(); setInterval(tick, 1000); render();
+</script>
+</body>
+</html>
